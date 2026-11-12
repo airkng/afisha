@@ -43,6 +43,9 @@ dependencies {
     // commands and feedback-rating callbacks (see architecture doc, "Telegram-бот").
     implementation("org.telegram:telegrambots-client:10.3.0")
 
+    // HTML parsing for site/channel scrapers (see ru.app.sources.*)
+    implementation("org.jsoup:jsoup:1.21.1")
+
     testImplementation("org.springframework.boot:spring-boot-starter-test:$springBootVersion")
 }
 

@@ -1,5 +1,7 @@
 package ru.app.bot.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
@@ -17,12 +19,15 @@ import ru.app.config.TelegramProperties;
 @Component
 public class DigestSender implements TelegramSender {
 
+    private static final Logger log = LoggerFactory.getLogger(DigestSender.class);
+
     private final TelegramClient telegramClient;
 
     public DigestSender(TelegramProperties properties) {
         this.telegramClient = new OkHttpTelegramClient(properties.getBotToken());
     }
 
+    @Override
     public void send(String text, String chatId) {
         SendMessage message = SendMessage.builder()
                 .chatId(chatId)
@@ -30,7 +35,9 @@ public class DigestSender implements TelegramSender {
                 .build();
         try {
             telegramClient.execute(message);
+            log.info("Sent Telegram message to chat {} ({} chars)", chatId, text.length());
         } catch (TelegramApiException e) {
+            log.error("Failed to send Telegram message to chat {}", chatId, e);
             throw new IllegalStateException("Could not send Telegram message", e);
         }
     }
