@@ -1,4 +1,6 @@
-package ru.app.sources.telegram;
+package ru.app.sources.telegram.dto;
+
+import ru.app.sources.telegram.services.impl.NumberDateExtractor;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -12,7 +14,7 @@ import java.util.Optional;
  * (see the architecture doc, "Источники: Telegram"), not a content hash.
  * <p>
  * {@code eventDate} is best-effort: a dd.mm(.yyyy) date found in the free
- * text by {@link EventDateExtractor}. Empty means the extractor could not
+ * text by {@link NumberDateExtractor}. Empty means the extractor could not
  * find a confident date (relative wording like "в субботу", multiple dates
  * in one post, etc.) — that is exactly the case the architecture doc
  * reserves for the future Claude fallback, which is not wired up yet.

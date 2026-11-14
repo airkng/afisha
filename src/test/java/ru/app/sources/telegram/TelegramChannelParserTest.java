@@ -1,6 +1,9 @@
 package ru.app.sources.telegram;
 
 import org.junit.jupiter.api.Test;
+import ru.app.sources.telegram.dto.TelegramPost;
+import ru.app.sources.telegram.services.impl.NumberDateExtractor;
+import ru.app.sources.telegram.utils.TelegramChannelParser;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -13,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TelegramChannelParserTest {
 
-    private final TelegramChannelParser parser = new TelegramChannelParser(new EventDateExtractor());
+    private final TelegramChannelParser parser = new TelegramChannelParser(new NumberDateExtractor());
 
     @Test
     void parsesPostsFromSampleChannelHtml() {

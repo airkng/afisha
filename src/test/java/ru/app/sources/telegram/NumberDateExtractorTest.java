@@ -1,6 +1,7 @@
 package ru.app.sources.telegram;
 
 import org.junit.jupiter.api.Test;
+import ru.app.sources.telegram.services.impl.NumberDateExtractor;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -8,9 +9,9 @@ import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class EventDateExtractorTest {
+class NumberDateExtractorTest {
 
-    private final EventDateExtractor extractor = new EventDateExtractor();
+    private final NumberDateExtractor extractor = new NumberDateExtractor();
 
     @Test
     void extractsDdMmAndFillsInCurrentYear() {

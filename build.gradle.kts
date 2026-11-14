@@ -36,7 +36,9 @@ dependencies {
 
     testCompileOnly("org.projectlombok:lombok:1.18.48")
     testAnnotationProcessor("org.projectlombok:lombok:1.18.48")
-    implementation("org.springframework.boot:spring-boot-starter:$springBootVersion")
+
+    implementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
+    //implementation("org.springframework.boot")
 
     // Telegram Bot API client — step 1 only needs the plain client (sendMessage).
     // telegrambots-longpolling is added later, once the bot needs to receive

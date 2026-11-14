@@ -1,8 +1,9 @@
-package ru.app.sources.telegram;
+package ru.app.sources.telegram.services.impl;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import ru.app.sources.telegram.services.EventDateExtractor;
 
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -11,6 +12,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static org.springframework.core.Ordered.HIGHEST_PRECEDENCE;
 
 /**
  * Best-effort, deterministic extraction of an event date (not the post's
@@ -30,15 +33,16 @@ import java.util.regex.Pattern;
  * trade-off rather than something this class tries to solve.
  */
 @Component
-public class EventDateExtractor {
-
-    private static final Logger log = LoggerFactory.getLogger(EventDateExtractor.class);
+@Slf4j
+@Order(value = HIGHEST_PRECEDENCE)
+public class NumberDateExtractor implements EventDateExtractor {
 
     // dd.mm or dd.mm.yy(yy), word-bounded so it doesn't grab a time (10:23).
     // Day/month validity is checked below, not in the regex, to keep it readable.
     private static final Pattern DATE_PATTERN =
             Pattern.compile("(?<![\\d.])(\\d{1,2})\\.(\\d{1,2})(?:\\.(\\d{2,4}))?(?![\\d.])");
 
+    @Override
     public Optional<LocalDate> extract(String text, Instant postedAt) {
         Matcher matcher = DATE_PATTERN.matcher(text);
         LocalDate postedDate = postedAt.atOffset(ZoneOffset.UTC).toLocalDate();
@@ -61,7 +65,7 @@ public class EventDateExtractor {
         int month = Integer.parseInt(matcher.group(2));
         String yearGroup = matcher.group(3);
 
-        if (day < 1 || day > 31 || month < 1 || month > 12) {
+        if (day < FIRST_DATE_MONTH || day > LAST_DAY_MPNTH || month < JANUARY || month > DECEMBER) {
             return Optional.empty();
         }
 

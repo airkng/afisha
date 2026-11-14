@@ -1,16 +1,23 @@
-package ru.app.sources.telegram;
+package ru.app.sources.telegram.utils;
 
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import ru.app.config.TelegramProperties;
+import ru.app.sources.telegram.dto.TelegramPost;
+import ru.app.sources.telegram.services.EventDateExtractor;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+
+import static ru.app.config.TelegramProperties.HtmlConstants.*;
 
 /**
  * Parses the HTML from {@link TelegramChannelFetcher} into {@link TelegramPost}s.
@@ -21,50 +28,60 @@ import java.util.List;
  * channel — see {@link #parse}.
  */
 @Component
+@Slf4j
+@RequiredArgsConstructor
 public class TelegramChannelParser {
+    private static final String DATETIME_ATTR_NAME = "datetime";
 
-    private static final Logger log = LoggerFactory.getLogger(TelegramChannelParser.class);
-
-    private final EventDateExtractor eventDateExtractor;
-
-    public TelegramChannelParser(EventDateExtractor eventDateExtractor) {
-        this.eventDateExtractor = eventDateExtractor;
-    }
+    private final TelegramProperties telegramProperties;
+    private final List<EventDateExtractor> eventDateExtractors;
 
     public List<TelegramPost> parse(String channel, String html) {
         Document doc = Jsoup.parse(html);
+
         List<TelegramPost> posts = new ArrayList<>();
 
-        for (Element messageEl : doc.select("div.tgme_widget_message[data-post]")) {
+        for (Element messageEl : doc.select(MESSAGE_PATH)) {
             try {
+
                 posts.add(parseOne(channel, messageEl));
+
             } catch (Exception e) {
                 log.warn("Skipping unparseable post in channel {}: {}", channel, e.getMessage());
             }
         }
 
         log.info("Parsed {} posts from channel {}", posts.size(), channel);
+
         return posts;
     }
 
     private TelegramPost parseOne(String channel, Element messageEl) {
-        String postId = messageEl.attr("data-post");
+        var postId = messageEl.attr(DATA_POST);
 
-        Element textEl = messageEl.selectFirst(".tgme_widget_message_text");
-        String text = textEl != null ? textEl.text() : "";
+        var textEl = messageEl.selectFirst(WIDGET_MESSAGE_TEXT);
+        var text = textEl != null ? textEl.text() : "";
 
-        Element timeEl = messageEl.selectFirst(".tgme_widget_message_date time[datetime]");
+        var timeEl = messageEl.selectFirst(WIDGET_MESSAGE_DATE_TIME);
         Instant publishedAt = timeEl != null
-                ? OffsetDateTime.parse(timeEl.attr("datetime")).toInstant()
+                ? OffsetDateTime.parse(timeEl.attr(DATETIME_ATTR_NAME)).toInstant()
                 : Instant.EPOCH;
+
+        Optional<LocalDate> eventDate = Optional.empty();
+        for (EventDateExtractor eventDateExtractor : eventDateExtractors) {
+            eventDate = eventDateExtractor.extract(text, publishedAt);
+            if (eventDate.isPresent()) {
+                break;
+            }
+        }
 
         return new TelegramPost(
                 postId,
                 channel,
                 text,
                 publishedAt,
-                eventDateExtractor.extract(text, publishedAt),
-                "https://t.me/" + postId
+                eventDate,
+                telegramProperties.getUrl() + postId
         );
     }
 }

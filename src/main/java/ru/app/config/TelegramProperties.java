@@ -14,8 +14,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "telegram")
 public class
 TelegramProperties {
+    public static final String POST_CHANNEL_PATH = "s/";
+    public static final String USER_AGENT_VALUE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 
     private String botToken;
     private String chatId;
+    private String url;
+
+    public static class HtmlConstants {
+        public static String MESSAGE_PATH = "div.tgme_widget_message[data-post]";
+        public static String DATA_POST = "data-post";
+        public static String WIDGET_MESSAGE_TEXT = ".tgme_widget_message_text";
+        public static String WIDGET_MESSAGE_DATE_TIME = ".tgme_widget_message_date time[datetime]";
+    }
 
 }
