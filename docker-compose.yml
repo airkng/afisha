@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: event-aggregator-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: event_aggregator
+      POSTGRES_USER: event_aggregator
+      POSTGRES_PASSWORD: event_aggregator
+    ports:
+      - "5432:5432"
+    volumes:
+      - event-aggregator-db-data:/var/lib/postgresql/data
+
+volumes:
+  event-aggregator-db-data:

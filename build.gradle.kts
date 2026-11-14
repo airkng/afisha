@@ -48,6 +48,14 @@ dependencies {
     // HTML parsing for site/channel scrapers (see ru.app.sources.*)
     implementation("org.jsoup:jsoup:1.21.1")
 
+    // Persistence (Postgres via Docker Compose, Liquibase-managed schema).
+    // No io.spring.dependency-management plugin is applied here (see the
+    // buildscript note at the top of this file), so versions are pinned
+    // explicitly to what Spring Boot 3.3.x itself manages.
+    implementation("org.springframework.boot:spring-boot-starter-data-jpa:$springBootVersion")
+    implementation("org.liquibase:liquibase-core:4.29.2")
+    runtimeOnly("org.postgresql:postgresql:42.7.4")
+
     testImplementation("org.springframework.boot:spring-boot-starter-test:$springBootVersion")
 }
 

@@ -7,9 +7,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import ru.app.bot.service.TelegramSender;
 import ru.app.config.TelegramProperties;
+import ru.app.sources.telegram.TelegramPostIngestService;
 import ru.app.sources.telegram.dto.TelegramPost;
-import ru.app.sources.telegram.utils.TelegramChannelFetcher;
-import ru.app.sources.telegram.utils.TelegramChannelParser;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -18,20 +17,21 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Temporary manual-verification step: on startup, fetches every channel in
- * {@code telegram.channels}, parses its recent posts and pushes to the
- * configured chat:
+ * Manual-verification step: on startup, fetches every channel in
+ * {@code telegram.channels}, persists its posts via
+ * {@link TelegramPostIngestService} (which also dedups by {@code
+ * (channel, postId)} + content hash — see that class), and pushes to the
+ * configured chat only what's new or changed since the last run:
  * <ul>
  *   <li>one message per post whose event date resolved to today or later;</li>
  *   <li>everything with no resolved date, batched into one (or a few, if
  *       there are a lot) summary messages so the chat isn't flooded;</li>
  *   <li>nothing for posts whose event date is already in the past.</li>
  * </ul>
- * This exists to eyeball parser + date-extractor quality against real
- * channels before persistence/dedup is built on top. Active only on the
- * "local" profile. Delete this class (or just its {@code @Profile}) once
- * channel polling moves to a real scheduler backed by the database —
- * otherwise it re-pushes the same recent posts on every restart.
+ * Because persistence backs this now, re-running it doesn't re-push
+ * identical old posts — only genuinely new/changed ones. Still active
+ * only on the "local" profile, and still meant to be replaced by a real
+ * scheduler once there's enough confidence in parsing quality.
  */
 @Component
 @Profile("local")
@@ -39,10 +39,6 @@ import java.util.List;
 @Slf4j
 public class ChannelDigestVerificationRunner implements CommandLineRunner {
 
-    // t.me/s/<channel> returns a fixed-size page of the most recent posts
-    // (no date window, no official pagination without walking `?before=`
-    // ids) — this is NOT "posts from the last week". See TelegramChannelFetcher.
-    private static final int MAX_POSTS_PER_CHANNEL = 10;
     private static final long DELAY_BETWEEN_MESSAGES_MS = 400;
     private static final int UNDATED_PREVIEW_LENGTH = 80;
     private static final int UNDATED_CHUNK_SIZE = 15;
@@ -50,8 +46,7 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
     // Kazan runs on Moscow time (UTC+3, no separate tz entry needed).
     private static final ZoneId ZONE = ZoneId.of("Europe/Moscow");
 
-    private final TelegramChannelFetcher fetcher;
-    private final TelegramChannelParser parser;
+    private final TelegramPostIngestService ingestService;
     private final TelegramSender telegramSender;
     private final TelegramProperties telegramProperties;
 
@@ -74,18 +69,15 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
     }
 
     private void verifyChannel(String channel, LocalDate today, List<TelegramPost> undatedSink) throws InterruptedException {
-        String html = fetcher.fetchHtml(channel);
-        List<TelegramPost> posts = parser.parse(channel, html);
-
-        List<TelegramPost> recent = posts.stream()
+        List<TelegramPost> newOrChanged = ingestService.fetchParseAndPersistNewOrChanged(channel)
+                .stream()
                 .sorted(Comparator.comparing(TelegramPost::publishedAt).reversed())
-                .limit(MAX_POSTS_PER_CHANNEL)
                 .toList();
 
         int sent = 0;
         int skippedPast = 0;
 
-        for (TelegramPost post : recent) {
+        for (TelegramPost post : newOrChanged) {
             if (post.eventDate().isEmpty()) {
                 undatedSink.add(post);
                 continue;
@@ -99,8 +91,8 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
             Thread.sleep(DELAY_BETWEEN_MESSAGES_MS);
         }
 
-        log.info("Channel {}: {} total, {} pushed as upcoming, {} skipped (past), {} undated",
-                channel, recent.size(), sent, skippedPast, recent.size() - sent - skippedPast);
+        log.info("Channel {}: {} new/changed, {} pushed as upcoming, {} skipped (past), {} undated",
+                channel, newOrChanged.size(), sent, skippedPast, newOrChanged.size() - sent - skippedPast);
     }
 
     private void sendUndatedSummary(List<TelegramPost> undated) throws InterruptedException {
