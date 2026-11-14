@@ -80,6 +80,14 @@ public class RawItemEntity {
     @Column(name = "classified_by", length = 16)
     private ClassifiedBy classifiedBy;
 
+    /** The rule score behind {@code status}; empty when the source kind alone decided it. */
+    @Column(name = "event_score")
+    private Integer eventScore;
+
+    /** Comma-separated names of the signals that fired, e.g. "event-date,time,format". */
+    @Column(name = "event_signals", length = 512)
+    private String eventSignals;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

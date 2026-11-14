@@ -48,6 +48,10 @@ dependencies {
     // HTML parsing for site/channel scrapers (see ru.app.sources.*)
     implementation("org.jsoup:jsoup:1.21.1")
 
+    // Reads event-scoring.yaml (ru.app.classification). Spring Boot already brings
+    // this library in; it is declared because the code uses it directly.
+    implementation("org.yaml:snakeyaml:2.2")
+
     // Persistence (Postgres via Docker Compose, Liquibase-managed schema).
     // No io.spring.dependency-management plugin is applied here (see the
     // buildscript note at the top of this file), so versions are pinned

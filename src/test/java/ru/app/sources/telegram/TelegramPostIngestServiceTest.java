@@ -2,13 +2,19 @@ package ru.app.sources.telegram;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import ru.app.classification.EventScorer;
+import ru.app.classification.RawItemClassificationService;
+import ru.app.classification.RawItemClassifier;
+import ru.app.classification.ScoringTestSupport;
 import ru.app.persistence.RawItemEntity;
 import ru.app.persistence.SourceEntity;
+import ru.app.persistence.enums.ClassifiedBy;
 import ru.app.persistence.enums.RawItemStatus;
 import ru.app.persistence.enums.SourceKind;
 import ru.app.persistence.enums.SourceTransport;
 import ru.app.persistence.repository.RawItemRepository;
 import ru.app.persistence.repository.SourceRepository;
+import ru.app.sources.telegram.dto.IngestedPost;
 import ru.app.sources.telegram.dto.TelegramPost;
 import ru.app.sources.telegram.utils.PostContentHasher;
 import ru.app.sources.telegram.utils.TelegramChannelFetcher;
@@ -39,19 +45,23 @@ class TelegramPostIngestServiceTest {
     private final SourceRepository sourceRepository = mock(SourceRepository.class);
     private final RawItemRepository rawItemRepository = mock(RawItemRepository.class);
 
-    private final TelegramPostIngestService service =
-            new TelegramPostIngestService(fetcher, parser, sourceRepository, rawItemRepository);
+    // The real classification with the production rules: what gets stored is what the application would store.
+    private final RawItemClassificationService classificationService = new RawItemClassificationService(
+            new RawItemClassifier(new EventScorer(ScoringTestSupport.productionRules())), rawItemRepository);
+
+    private final TelegramPostIngestService service = new TelegramPostIngestService(
+            fetcher, parser, sourceRepository, rawItemRepository, classificationService);
 
     @Test
-    void savesNewPostAsUnclassifiedRawItemAndReturnsIt() {
+    void savesNewPostClassifiedByRulesAndReturnsItWithItsStatus() {
         SourceEntity source = telegramSource();
         TelegramPost post = post("Дегустация кофе 15.11");
         givenChannelReturns(source, post);
         when(rawItemRepository.findBySourceIdAndExternalId(SOURCE_ID, post.postId())).thenReturn(Optional.empty());
 
-        List<TelegramPost> result = service.fetchParseAndPersistNewOrChanged(SOURCE_ID);
+        List<IngestedPost> result = service.fetchParseAndPersistNewOrChanged(SOURCE_ID);
 
-        assertThat(result).containsExactly(post);
+        assertThat(result).containsExactly(new IngestedPost(post, RawItemStatus.EVENT));
 
         ArgumentCaptor<RawItemEntity> saved = ArgumentCaptor.forClass(RawItemEntity.class);
         verify(rawItemRepository).save(saved.capture());
@@ -60,7 +70,11 @@ class TelegramPostIngestServiceTest {
         assertThat(saved.getValue().getText()).isEqualTo("Дегустация кофе 15.11");
         assertThat(saved.getValue().getEventDate()).isEqualTo(LocalDate.of(2026, 11, 15));
         assertThat(saved.getValue().getContentHash()).isEqualTo(PostContentHasher.sha256Hex(post.text()));
-        assertThat(saved.getValue().getStatus()).isEqualTo(RawItemStatus.UNKNOWN);
+        // a recognised date (3) plus a format word, "дегустация" (1), reaches the event threshold (4)
+        assertThat(saved.getValue().getStatus()).isEqualTo(RawItemStatus.EVENT);
+        assertThat(saved.getValue().getClassifiedBy()).isEqualTo(ClassifiedBy.RULES);
+        assertThat(saved.getValue().getEventScore()).isEqualTo(4);
+        assertThat(saved.getValue().getEventSignals()).isEqualTo("event-date,format");
         assertThat(source.getLastCheckedAt()).isNotNull();
     }
 
@@ -69,28 +83,29 @@ class TelegramPostIngestServiceTest {
         SourceEntity source = telegramSource();
         TelegramPost post = post("Дегустация кофе 15.11");
         givenChannelReturns(source, post);
-        RawItemEntity stored = storedItem(post.text());
+        RawItemEntity stored = storedItem(source, post.text());
         when(rawItemRepository.findBySourceIdAndExternalId(SOURCE_ID, post.postId())).thenReturn(Optional.of(stored));
 
-        List<TelegramPost> result = service.fetchParseAndPersistNewOrChanged(SOURCE_ID);
+        List<IngestedPost> result = service.fetchParseAndPersistNewOrChanged(SOURCE_ID);
 
         assertThat(result).isEmpty();
         verify(rawItemRepository, never()).save(any());
     }
 
     @Test
-    void updatesStoredCopyAndReturnsPostWhenTextChanged() {
+    void updatesAndReclassifiesStoredCopyWhenTextChanged() {
         SourceEntity source = telegramSource();
         TelegramPost edited = post("Дегустация кофе переносится на 16.11");
         givenChannelReturns(source, edited);
-        RawItemEntity stored = storedItem("Дегустация кофе 15.11");
+        RawItemEntity stored = storedItem(source, "Скоро расскажем кое-что интересное");
         when(rawItemRepository.findBySourceIdAndExternalId(SOURCE_ID, edited.postId())).thenReturn(Optional.of(stored));
 
-        List<TelegramPost> result = service.fetchParseAndPersistNewOrChanged(SOURCE_ID);
+        List<IngestedPost> result = service.fetchParseAndPersistNewOrChanged(SOURCE_ID);
 
-        assertThat(result).containsExactly(edited);
+        assertThat(result).containsExactly(new IngestedPost(edited, RawItemStatus.EVENT));
         assertThat(stored.getText()).isEqualTo(edited.text());
         assertThat(stored.getContentHash()).isEqualTo(PostContentHasher.sha256Hex(edited.text()));
+        assertThat(stored.getStatus()).isEqualTo(RawItemStatus.EVENT);
     }
 
     @Test
@@ -132,8 +147,9 @@ class TelegramPostIngestServiceTest {
         );
     }
 
-    private RawItemEntity storedItem(String text) {
+    private RawItemEntity storedItem(SourceEntity source, String text) {
         RawItemEntity item = new RawItemEntity();
+        item.setSource(source);
         item.setExternalId(CHANNEL + "/101");
         item.setText(text);
         item.setContentHash(PostContentHasher.sha256Hex(text));
