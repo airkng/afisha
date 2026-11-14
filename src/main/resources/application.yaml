@@ -2,7 +2,7 @@ spring:
     main:
         web-application-type: none
     datasource:
-        url: ${DB_URL:jdbc:postgresql://localhost:5432/event_aggregator}
+        url: ${DB_URL:jdbc:postgresql://localhost:15432/event_aggregator}
         username: ${DB_USERNAME:event_aggregator}
         password: ${DB_PASSWORD:event_aggregator}
     jpa:
@@ -20,3 +20,13 @@ telegram:
         - surfcoffeekzn
         - startkazan
         - solkzn
+        - kzn_official
+        - millikitaphane
+        - lok_club
+        - banya_u_dani
+        - ice_par
+        - beer_chess
+        - mrckazan
+        - bazzarish
+        - enter_media
+        - parkikazani

@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.app.sources.telegram.dto.TelegramPost;
 import ru.app.sources.telegram.persistence.TelegramPostEntity;
-import ru.app.sources.telegram.persistence.TelegramPostRepository;
+import ru.app.sources.telegram.persistence.repository.TelegramPostRepository;
 import ru.app.sources.telegram.utils.PostContentHasher;
 import ru.app.sources.telegram.utils.TelegramChannelFetcher;
 import ru.app.sources.telegram.utils.TelegramChannelParser;
@@ -37,8 +37,8 @@ public class TelegramPostIngestService {
 
     @Transactional
     public List<TelegramPost> fetchParseAndPersistNewOrChanged(String channel) {
-        String html = fetcher.fetchHtml(channel);
-        List<TelegramPost> posts = parser.parse(channel, html);
+        String html = fetcher.fetchHtml(channel); //Скачивает html
+        List<TelegramPost> posts = parser.parse(channel, html); //Парсит посты
 
         List<TelegramPost> newOrChanged = new ArrayList<>();
         int unchanged = 0;

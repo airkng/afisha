@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: event_aggregator
       POSTGRES_PASSWORD: event_aggregator
     ports:
-      - "5432:5432"
+      - "15432:5432"
     volumes:
       - event-aggregator-db-data:/var/lib/postgresql/data
 
