@@ -20,6 +20,14 @@ import static ru.app.config.TelegramProperties.USER_AGENT_VALUE;
  * ({@code https://t.me/s/<channel>}). No bot token or auth needed — this
  * is the same page Telegram serves to search engines and unauthenticated
  * browsers.
+ * <p>
+ * Important: this is a fixed-size page of the channel's most recent posts
+ * (around the last ~20), not a date-bounded window — it is NOT "the last
+ * week" or any other time range. Telegram paginates further history via
+ * a {@code ?before=<post-id>} query param, which this class does not walk
+ * yet. Once dedup-by-post-id exists in the database, fetching should keep
+ * walking {@code ?before=} pages until it hits a post already seen,
+ * rather than always reading just this first page.
  */
 @Component
 @RequiredArgsConstructor
