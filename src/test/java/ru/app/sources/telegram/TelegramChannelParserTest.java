@@ -1,8 +1,11 @@
 package ru.app.sources.telegram;
 
 import org.junit.jupiter.api.Test;
+import ru.app.config.TelegramProperties;
 import ru.app.sources.telegram.dto.TelegramPost;
+import ru.app.sources.telegram.services.EventDateExtractor;
 import ru.app.sources.telegram.services.impl.NumberDateExtractor;
+import ru.app.sources.telegram.services.impl.TextDateExtractor;
 import ru.app.sources.telegram.utils.TelegramChannelParser;
 
 import java.io.IOException;
@@ -16,7 +19,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TelegramChannelParserTest {
 
-    private final TelegramChannelParser parser = new TelegramChannelParser(new NumberDateExtractor());
+    private final TelegramChannelParser parser = newParser();
+
+    private static TelegramChannelParser newParser() {
+        TelegramProperties properties = new TelegramProperties();
+        properties.setUrl("https://t.me/");
+        List<EventDateExtractor> extractors = List.of(new NumberDateExtractor(), new TextDateExtractor());
+        return new TelegramChannelParser(properties, extractors);
+    }
 
     @Test
     void parsesPostsFromSampleChannelHtml() {
@@ -30,13 +40,14 @@ class TelegramChannelParserTest {
         assertThat(first.postId()).isEqualTo("surfcoffeekzn/101");
         assertThat(first.url()).isEqualTo("https://t.me/surfcoffeekzn/101");
         assertThat(first.text()).contains("дегустации кофе");
+        // explicit "15.11" — NumberDateExtractor wins.
         assertThat(first.eventDate()).contains(LocalDate.of(2026, 11, 15));
 
         TelegramPost second = posts.get(1);
         assertThat(second.postId()).isEqualTo("surfcoffeekzn/102");
-        // relative wording ("в субботу") is intentionally not resolved here —
-        // it's left empty for the future Claude fallback.
-        assertThat(second.eventDate()).isEmpty();
+        // no explicit date, but TextDateExtractor now resolves "в субботу"
+        // relative to the post's own publish date (2026-11-11, a Wednesday).
+        assertThat(second.eventDate()).contains(LocalDate.of(2026, 11, 14));
     }
 
     @Test

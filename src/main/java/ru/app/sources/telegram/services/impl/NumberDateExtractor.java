@@ -65,7 +65,7 @@ public class NumberDateExtractor implements EventDateExtractor {
         int month = Integer.parseInt(matcher.group(2));
         String yearGroup = matcher.group(3);
 
-        if (day < FIRST_DATE_MONTH || day > LAST_DAY_MPNTH || month < JANUARY || month > DECEMBER) {
+        if (day < FIRST_DAY_OF_MONTH || day > LAST_DAY_OF_MONTH || month < JANUARY || month > DECEMBER) {
             return Optional.empty();
         }
 

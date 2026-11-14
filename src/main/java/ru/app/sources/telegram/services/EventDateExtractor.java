@@ -5,8 +5,8 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 public interface EventDateExtractor {
-    int FIRST_DATE_MONTH = 1;
-    int LAST_DAY_MPNTH = 31;
+    int FIRST_DAY_OF_MONTH = 1;
+    int LAST_DAY_OF_MONTH = 31;
     int JANUARY = 1;
     int DECEMBER = 12;
 

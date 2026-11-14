@@ -1,6 +1,6 @@
 package ru.app.sources.telegram.dto;
 
-import ru.app.sources.telegram.services.impl.NumberDateExtractor;
+import ru.app.sources.telegram.services.EventDateExtractor;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -13,11 +13,12 @@ import java.util.Optional;
  * {@code data-post} attribute — it survives edits, so it is the dedup key
  * (see the architecture doc, "Источники: Telegram"), not a content hash.
  * <p>
- * {@code eventDate} is best-effort: a dd.mm(.yyyy) date found in the free
- * text by {@link NumberDateExtractor}. Empty means the extractor could not
- * find a confident date (relative wording like "в субботу", multiple dates
- * in one post, etc.) — that is exactly the case the architecture doc
- * reserves for the future Claude fallback, which is not wired up yet.
+ * {@code eventDate} is best-effort: resolved by the ordered chain of
+ * {@link EventDateExtractor} implementations (explicit dd.mm dates first,
+ * then relative Russian phrases). Empty means none of them found a
+ * confident date (ranges, vague wording like "на выходных", etc.) — that
+ * is exactly the case the architecture doc reserves for a future Claude
+ * fallback, which is not wired up yet.
  */
 public record TelegramPost(
         String postId,
