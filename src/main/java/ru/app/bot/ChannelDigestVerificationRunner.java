@@ -7,6 +7,10 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import ru.app.bot.service.TelegramSender;
 import ru.app.config.TelegramProperties;
+import ru.app.persistence.SourceEntity;
+import ru.app.persistence.enums.SourceKind;
+import ru.app.persistence.enums.SourceTransport;
+import ru.app.persistence.repository.SourceRepository;
 import ru.app.sources.telegram.TelegramPostIngestService;
 import ru.app.sources.telegram.dto.TelegramPost;
 
@@ -16,12 +20,12 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Manual-verification step: on startup, fetches every channel in
- * {@code telegram.channels}, persists its posts via
- * {@link TelegramPostIngestService} (which also dedups by {@code
- * (channel, postId)} + content hash — see that class), and pushes to the
- * configured chat one message per new-or-changed post whose event date
- * resolved to today or later.
+ * Manual-verification step: on startup, goes through every enabled
+ * Telegram source in the {@code source} table, persists its posts via
+ * {@link TelegramPostIngestService} (which also dedups by
+ * {@code (source, externalId)} + content hash — see that class), and
+ * pushes to the configured chat one message per new-or-changed post whose
+ * event date resolved to today or later.
  * <p>
  * Everything else is dropped on purpose and only counted in the log:
  * posts whose event date is already in the past, and posts with no
@@ -29,6 +33,12 @@ import java.util.List;
  * "Отбор событий, склейка и места"): the digest is filled by the number
  * of sources rather than by squeezing every post, so undated posts are
  * ignored instead of being summarised in the chat.
+ * <p>
+ * Posts of {@link SourceKind#EDITORIAL} sources are saved but never
+ * pushed: they are articles about places, not events.
+ * <p>
+ * A source that fails (channel renamed, network error) is logged and
+ * skipped; the rest still run.
  * <p>
  * Still active only on the "local" profile, and still meant to be
  * replaced by a real scheduler.
@@ -45,29 +55,40 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
     private static final ZoneId ZONE = ZoneId.of("Europe/Moscow");
 
     private final TelegramPostIngestService ingestService;
+    private final SourceRepository sourceRepository;
     private final TelegramSender telegramSender;
     private final TelegramProperties telegramProperties;
 
     @Override
     public void run(String... args) throws InterruptedException {
-        List<String> channels = telegramProperties.getChannels();
-        if (channels == null || channels.isEmpty()) {
-            log.warn("telegram.channels is empty — nothing to verify");
+        List<SourceEntity> sources = sourceRepository.findByTransportAndEnabledTrueOrderByCode(SourceTransport.TELEGRAM);
+        if (sources.isEmpty()) {
+            log.warn("No enabled Telegram sources in the source table — nothing to verify");
             return;
         }
 
         LocalDate today = LocalDate.now(ZONE);
 
-        for (String channel : channels) {
-            verifyChannel(channel, today);
+        for (SourceEntity source : sources) {
+            try {
+                verifySource(source, today);
+            } catch (RuntimeException e) {
+                log.error("Source {} failed, moving on to the next one", source.getCode(), e);
+            }
         }
     }
 
-    private void verifyChannel(String channel, LocalDate today) throws InterruptedException {
-        List<TelegramPost> newOrChanged = ingestService.fetchParseAndPersistNewOrChanged(channel)
+    private void verifySource(SourceEntity source, LocalDate today) throws InterruptedException {
+        List<TelegramPost> newOrChanged = ingestService.fetchParseAndPersistNewOrChanged(source.getId())
                 .stream()
                 .sorted(Comparator.comparing(TelegramPost::publishedAt).reversed())
                 .toList();
+
+        if (source.getKind() == SourceKind.EDITORIAL) {
+            log.info("Source {}: {} new/changed saved, none pushed (editorial source)",
+                    source.getCode(), newOrChanged.size());
+            return;
+        }
 
         int sent = 0;
         int skippedPast = 0;
@@ -87,8 +108,8 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
             Thread.sleep(DELAY_BETWEEN_MESSAGES_MS);
         }
 
-        log.info("Channel {}: {} new/changed, {} pushed as upcoming, {} skipped (past), {} ignored (no date)",
-                channel, newOrChanged.size(), sent, skippedPast, ignoredUndated);
+        log.info("Source {}: {} new/changed, {} pushed as upcoming, {} skipped (past), {} ignored (no date)",
+                source.getCode(), newOrChanged.size(), sent, skippedPast, ignoredUndated);
     }
 
     private String toMessage(TelegramPost post) {

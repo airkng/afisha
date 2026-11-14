@@ -16,17 +16,3 @@ telegram:
     bot-token: ${TELEGRAM_BOT_TOKEN:}
     chat-id: ${TELEGRAM_CHAT_ID:}
     url: ${TELEGRAM_URL:https://t.me/}
-    channels:
-        - surfcoffeekzn
-        - startkazan
-        - solkzn
-        - kzn_official
-        - millikitaphane
-        - lok_club
-        - banya_u_dani
-        - ice_par
-        - beer_chess
-        - mrckazan
-        - bazzarish
-        - enter_media
-        - parkikazani

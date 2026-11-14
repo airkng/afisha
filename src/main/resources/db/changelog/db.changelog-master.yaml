@@ -1,3 +1,11 @@
 databaseChangeLog:
   - include:
       file: db/changelog/v1.0.0/001-create-telegram-post.yaml
+  - include:
+      file: db/changelog/v1.0.0/002-create-venue.sql
+  - include:
+      file: db/changelog/v1.0.0/003-create-source.sql
+  - include:
+      file: db/changelog/v1.0.0/004-telegram-post-to-raw-item.sql
+  - include:
+      file: db/changelog/v1.0.0/005-create-event.sql
