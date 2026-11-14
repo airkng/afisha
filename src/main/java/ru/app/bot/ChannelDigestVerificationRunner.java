@@ -12,7 +12,6 @@ import ru.app.sources.telegram.dto.TelegramPost;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -21,17 +20,18 @@ import java.util.List;
  * {@code telegram.channels}, persists its posts via
  * {@link TelegramPostIngestService} (which also dedups by {@code
  * (channel, postId)} + content hash — see that class), and pushes to the
- * configured chat only what's new or changed since the last run:
- * <ul>
- *   <li>one message per post whose event date resolved to today or later;</li>
- *   <li>everything with no resolved date, batched into one (or a few, if
- *       there are a lot) summary messages so the chat isn't flooded;</li>
- *   <li>nothing for posts whose event date is already in the past.</li>
- * </ul>
- * Because persistence backs this now, re-running it doesn't re-push
- * identical old posts — only genuinely new/changed ones. Still active
- * only on the "local" profile, and still meant to be replaced by a real
- * scheduler once there's enough confidence in parsing quality.
+ * configured chat one message per new-or-changed post whose event date
+ * resolved to today or later.
+ * <p>
+ * Everything else is dropped on purpose and only counted in the log:
+ * posts whose event date is already in the past, and posts with no
+ * resolved date. The latter is an agreed v1 decision (architecture doc,
+ * "Отбор событий, склейка и места"): the digest is filled by the number
+ * of sources rather than by squeezing every post, so undated posts are
+ * ignored instead of being summarised in the chat.
+ * <p>
+ * Still active only on the "local" profile, and still meant to be
+ * replaced by a real scheduler.
  */
 @Component
 @Profile("local")
@@ -40,8 +40,6 @@ import java.util.List;
 public class ChannelDigestVerificationRunner implements CommandLineRunner {
 
     private static final long DELAY_BETWEEN_MESSAGES_MS = 400;
-    private static final int UNDATED_PREVIEW_LENGTH = 80;
-    private static final int UNDATED_CHUNK_SIZE = 15;
 
     // Kazan runs on Moscow time (UTC+3, no separate tz entry needed).
     private static final ZoneId ZONE = ZoneId.of("Europe/Moscow");
@@ -59,16 +57,13 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
         }
 
         LocalDate today = LocalDate.now(ZONE);
-        List<TelegramPost> undated = new ArrayList<>();
 
         for (String channel : channels) {
-            verifyChannel(channel, today, undated);
+            verifyChannel(channel, today);
         }
-
-        sendUndatedSummary(undated);
     }
 
-    private void verifyChannel(String channel, LocalDate today, List<TelegramPost> undatedSink) throws InterruptedException {
+    private void verifyChannel(String channel, LocalDate today) throws InterruptedException {
         List<TelegramPost> newOrChanged = ingestService.fetchParseAndPersistNewOrChanged(channel)
                 .stream()
                 .sorted(Comparator.comparing(TelegramPost::publishedAt).reversed())
@@ -76,10 +71,11 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
 
         int sent = 0;
         int skippedPast = 0;
+        int ignoredUndated = 0;
 
         for (TelegramPost post : newOrChanged) {
             if (post.eventDate().isEmpty()) {
-                undatedSink.add(post);
+                ignoredUndated++;
                 continue;
             }
             if (post.eventDate().get().isBefore(today)) {
@@ -91,41 +87,12 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
             Thread.sleep(DELAY_BETWEEN_MESSAGES_MS);
         }
 
-        log.info("Channel {}: {} new/changed, {} pushed as upcoming, {} skipped (past), {} undated",
-                channel, newOrChanged.size(), sent, skippedPast, newOrChanged.size() - sent - skippedPast);
-    }
-
-    private void sendUndatedSummary(List<TelegramPost> undated) throws InterruptedException {
-        if (undated.isEmpty()) {
-            return;
-        }
-
-        for (int from = 0; from < undated.size(); from += UNDATED_CHUNK_SIZE) {
-            List<TelegramPost> chunk = undated.subList(from, Math.min(from + UNDATED_CHUNK_SIZE, undated.size()));
-            telegramSender.send(toUndatedSummaryMessage(chunk, undated.size(), from), telegramProperties.getChatId());
-            Thread.sleep(DELAY_BETWEEN_MESSAGES_MS);
-        }
+        log.info("Channel {}: {} new/changed, {} pushed as upcoming, {} skipped (past), {} ignored (no date)",
+                channel, newOrChanged.size(), sent, skippedPast, ignoredUndated);
     }
 
     private String toMessage(TelegramPost post) {
         String date = post.eventDate().map(LocalDate::toString).orElseThrow();
         return "🗓 " + date + "\n\n" + post.text() + "\n\n" + post.url();
-    }
-
-    private String toUndatedSummaryMessage(List<TelegramPost> chunk, int totalCount, int chunkStartIndex) {
-        StringBuilder sb = new StringBuilder("⚠️ Не удалось определить дату (" + totalCount + " постов):\n\n");
-        for (int i = 0; i < chunk.size(); i++) {
-            TelegramPost post = chunk.get(i);
-            sb.append(chunkStartIndex + i + 1).append(". [").append(post.channel()).append("] ")
-                    .append(preview(post.text())).append(" — ").append(post.url()).append('\n');
-        }
-        return sb.toString();
-    }
-
-    private String preview(String text) {
-        String singleLine = text.replace('\n', ' ').trim();
-        return singleLine.length() > UNDATED_PREVIEW_LENGTH
-                ? singleLine.substring(0, UNDATED_PREVIEW_LENGTH) + "…"
-                : singleLine;
     }
 }
