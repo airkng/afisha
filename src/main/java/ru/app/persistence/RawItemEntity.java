@@ -69,6 +69,10 @@ public class RawItemEntity {
     @Column(name = "event_date")
     private LocalDate eventDate;
 
+    /** The last day when the item names a run of days; empty for a one-day event. */
+    @Column(name = "event_date_to")
+    private LocalDate eventDateTo;
+
     @Column(name = "content_hash", nullable = false, length = 64)
     private String contentHash;
 

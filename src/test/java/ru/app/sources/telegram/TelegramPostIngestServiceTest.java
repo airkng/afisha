@@ -110,6 +110,22 @@ class TelegramPostIngestServiceTest {
     }
 
     @Test
+    void refreshesDatesOfAnUnchangedPostWithoutReportingIt() {
+        // The text is the same, but the stored copy was saved before the extractors could read this date.
+        SourceEntity source = telegramSource();
+        TelegramPost post = post("Дегустация кофе 15.11");
+        givenChannelReturns(source, post);
+        RawItemEntity stored = storedItem(source, post.text());
+        when(rawItemRepository.findBySourceIdAndExternalId(SOURCE_ID, post.postId())).thenReturn(Optional.of(stored));
+
+        List<IngestedPost> result = service.fetchParseAndPersistNewOrChanged(SOURCE_ID);
+
+        assertThat(result).isEmpty();
+        assertThat(stored.getEventDate()).isEqualTo(LocalDate.of(2026, 11, 15));
+        assertThat(stored.getEventDateTo()).isNull();
+    }
+
+    @Test
     void rejectsSourceThatIsNotATelegramChannel() {
         SourceEntity site = telegramSource();
         site.setTransport(SourceTransport.SITE);
@@ -144,6 +160,7 @@ class TelegramPostIngestServiceTest {
                 text,
                 Instant.parse("2026-11-10T14:05:00Z"),
                 Optional.of(LocalDate.of(2026, 11, 15)),
+                Optional.empty(),
                 "https://t.me/" + CHANNEL + "/101"
         );
     }

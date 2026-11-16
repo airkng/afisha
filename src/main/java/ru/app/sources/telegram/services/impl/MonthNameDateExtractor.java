@@ -3,6 +3,7 @@ package ru.app.sources.telegram.services.impl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import ru.app.sources.telegram.dto.EventDateRange;
 import ru.app.sources.telegram.services.EventDateExtractor;
 
 import java.time.DateTimeException;
@@ -18,7 +19,8 @@ import java.util.regex.Pattern;
 
 /**
  * Deterministic extraction of dates written with a Russian month name —
- * "10 июля", "22 ноября", or a day range such as "25-26 сентября".
+ * a single day ("10 июля", "22 ноября 2026") or a run of days
+ * ("25-26 сентября", "с 5 по 7 декабря", "5 и 6 декабря").
  * <p>
  * Runs after {@link NumberDateExtractor} and before {@link TextDateExtractor}
  * (see the {@code @Order} values): a named month is just as explicit as a
@@ -26,10 +28,11 @@ import java.util.regex.Pattern;
  * {@link NumberDateExtractor} is tried first since it's the cheaper/more
  * common case.
  * <p>
- * Known limitation: for a day range ("25-26 сентября") only the first day
- * is kept — {@link ru.app.sources.telegram.dto.TelegramPost} models a
- * single date, not a range, so modelling multi-day events properly is left
- * for the persistence layer / a later architecture decision, not this class.
+ * When a text names several dates, the one mentioned first wins.
+ * <p>
+ * Known limitations: a run of days that crosses a month boundary
+ * ("30 ноября — 2 декабря") is read as its last day only, and "5 и 12
+ * декабря" (two separate days, not a run) keeps just the first.
  */
 @Component
 @Slf4j
@@ -53,52 +56,84 @@ public class MonthNameDateExtractor implements EventDateExtractor {
         MONTHS.put("декабря", 12);
     }
 
-    private static final String MONTH_ALTERNATION = String.join("|", MONTHS.keySet());
+    private static final String MONTH = "(?<month>" + String.join("|", MONTHS.keySet()) + ")";
+    private static final String OPTIONAL_YEAR = "(?:\\s+(?<year>\\d{4}))?";
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
 
-    // "25-26 сентября" / "25–26 сентября 2026" — only the first day of the range is captured.
-    private static final Pattern RANGE_PATTERN = Pattern.compile(
-            "(?<!\\d)(\\d{1,2})\\s*[-\u2013\u2014]\\s*\\d{1,2}\\s+(" + MONTH_ALTERNATION + ")(?:\\s+(\\d{4}))?",
-            Pattern.CASE_INSENSITIVE);
+    // "25-26 сентября" / "25–26 сентября 2026"
+    private static final Pattern DASH_RANGE = Pattern.compile(
+            "(?<!\\d)(?<day>\\d{1,2})\\s*[-\u2013\u2014]\\s*(?<lastDay>\\d{1,2})\\s+" + MONTH + OPTIONAL_YEAR, FLAGS);
+
+    // "с 5 по 7 декабря"
+    private static final Pattern FROM_TO_RANGE = Pattern.compile(
+            "(?<![\\p{L}\\d])с\\s+(?<day>\\d{1,2})\\s+по\\s+(?<lastDay>\\d{1,2})\\s+" + MONTH + OPTIONAL_YEAR, FLAGS);
+
+    // "5 и 6 декабря" — a run only when the days are consecutive
+    private static final Pattern AND_RANGE = Pattern.compile(
+            "(?<!\\d)(?<day>\\d{1,2})\\s+и\\s+(?<lastDay>\\d{1,2})\\s+" + MONTH + OPTIONAL_YEAR, FLAGS);
 
     // "10 июля" / "22 ноября 2026"
-    private static final Pattern SINGLE_PATTERN = Pattern.compile(
-            "(?<!\\d)(\\d{1,2})\\s+(" + MONTH_ALTERNATION + ")(?:\\s+(\\d{4}))?",
-            Pattern.CASE_INSENSITIVE);
+    private static final Pattern SINGLE_DAY = Pattern.compile(
+            "(?<!\\d)(?<day>\\d{1,2})\\s+" + MONTH + OPTIONAL_YEAR, FLAGS);
+
+    private record Found(int position, EventDateRange dates) {
+    }
 
     @Override
     public Optional<LocalDate> extract(String text, Instant postedAt) {
-        LocalDate postedDate = postedAt.atOffset(ZoneOffset.UTC).toLocalDate();
-
-        // Range is checked first on purpose, even though SINGLE_PATTERN
-        // would also match its second half ("26 сентября") correctly —
-        // this makes it explicit that the range form is handled, not an
-        // accident of regex overlap.
-        Optional<LocalDate> fromRange = match(RANGE_PATTERN, text, postedDate);
-        if (fromRange.isPresent()) {
-            return fromRange;
-        }
-
-        Optional<LocalDate> fromSingle = match(SINGLE_PATTERN, text, postedDate);
-        if (fromSingle.isPresent()) {
-            return fromSingle;
-        }
-
-        if (log.isDebugEnabled()) {
-            log.debug("No month-name date found, leaving for future LLM fallback: \"{}\"",
-                    text.length() > 80 ? text.substring(0, 80) + "..." : text);
-        }
-        return Optional.empty();
+        return extractRange(text, postedAt).map(EventDateRange::from);
     }
 
-    private Optional<LocalDate> match(Pattern pattern, String text, LocalDate postedDate) {
-        Matcher matcher = pattern.matcher(text);
-        if (!matcher.find()) {
-            return Optional.empty();
+    @Override
+    public Optional<EventDateRange> extractRange(String text, Instant postedAt) {
+        LocalDate postedDate = postedAt.atOffset(ZoneOffset.UTC).toLocalDate();
+
+        Found earliest = null;
+        Found[] found = {
+                firstMatch(DASH_RANGE, true, false, text, postedDate),
+                firstMatch(FROM_TO_RANGE, true, false, text, postedDate),
+                firstMatch(AND_RANGE, true, true, text, postedDate),
+                firstMatch(SINGLE_DAY, false, false, text, postedDate)
+        };
+        // Ranges are listed before the single day on purpose: on a tie the
+        // range wins, and "25-26 сентября" starts earlier than the
+        // "26 сентября" the single-day pattern would find inside it.
+        for (Found candidate : found) {
+            if (candidate != null && (earliest == null || candidate.position() < earliest.position())) {
+                earliest = candidate;
+            }
         }
 
-        int day = Integer.parseInt(matcher.group(1));
-        int month = MONTHS.get(matcher.group(2).toLowerCase(Locale.ROOT));
-        String yearGroup = matcher.group(3);
+        if (earliest == null) {
+            if (log.isDebugEnabled()) {
+                log.debug("No month-name date found, leaving for future LLM fallback: \"{}\"",
+                        text.length() > 80 ? text.substring(0, 80) + "..." : text);
+            }
+            return Optional.empty();
+        }
+        return Optional.of(earliest.dates());
+    }
+
+    private Found firstMatch(Pattern pattern, boolean hasLastDay, boolean onlyConsecutiveDays,
+                             String text, LocalDate postedDate) {
+        Matcher matcher = pattern.matcher(text);
+        while (matcher.find()) {
+            Optional<LocalDate> from = toDate(matcher, postedDate);
+            if (from.isEmpty()) {
+                continue;
+            }
+            LocalDate to = hasLastDay
+                    ? lastDay(from.get(), Integer.parseInt(matcher.group("lastDay")), onlyConsecutiveDays)
+                    : null;
+            return new Found(matcher.start(), new EventDateRange(from.get(), to));
+        }
+        return null;
+    }
+
+    private Optional<LocalDate> toDate(Matcher matcher, LocalDate postedDate) {
+        int day = Integer.parseInt(matcher.group("day"));
+        int month = MONTHS.get(matcher.group("month").toLowerCase(Locale.ROOT));
+        String yearGroup = matcher.group("year");
         int year = yearGroup != null ? Integer.parseInt(yearGroup) : postedDate.getYear();
 
         try {
@@ -113,5 +148,14 @@ public class MonthNameDateExtractor implements EventDateExtractor {
         } catch (DateTimeException e) {
             return Optional.empty();
         }
+    }
+
+    /** The last day of the run, or null when the numbers do not make a run (then it is a single day). */
+    private LocalDate lastDay(LocalDate from, int lastDayOfMonth, boolean onlyConsecutiveDays) {
+        int firstDayOfMonth = from.getDayOfMonth();
+        boolean isRun = lastDayOfMonth > firstDayOfMonth
+                && lastDayOfMonth <= from.lengthOfMonth()
+                && (!onlyConsecutiveDays || lastDayOfMonth == firstDayOfMonth + 1);
+        return isRun ? from.withDayOfMonth(lastDayOfMonth) : null;
     }
 }

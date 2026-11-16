@@ -73,6 +73,9 @@ public class TelegramPostIngestService {
                 applyChanges(existing.get(), post, hash);
                 newOrChanged.add(new IngestedPost(post, existing.get().getStatus()));
             } else {
+                // The text is the same, but the date extractors may have learned something since it was saved.
+                existing.get().setEventDate(post.eventDate().orElse(null));
+                existing.get().setEventDateTo(post.eventDateTo().orElse(null));
                 unchanged++;
             }
         }
@@ -98,6 +101,7 @@ public class TelegramPostIngestService {
         entity.setText(post.text());
         entity.setPublishedAt(post.publishedAt());
         entity.setEventDate(post.eventDate().orElse(null));
+        entity.setEventDateTo(post.eventDateTo().orElse(null));
         entity.setUrl(post.url());
         entity.setContentHash(hash);
         classificationService.classify(entity);

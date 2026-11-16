@@ -25,6 +25,10 @@ public class VenueEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Stable key of the venue in {@code venues.yaml}; a venue can be renamed without changing it. */
+    @Column(nullable = false, unique = true, length = 64)
+    private String code;
+
     @Column(nullable = false, unique = true)
     private String name;
 

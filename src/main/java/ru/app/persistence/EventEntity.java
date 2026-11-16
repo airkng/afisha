@@ -58,6 +58,10 @@ public class EventEntity {
     @Column(length = 64)
     private String category;
 
+    /** When the event was sent to the chat; empty until then. */
+    @Column(name = "notified_at")
+    private Instant notifiedAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

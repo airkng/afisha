@@ -8,40 +8,41 @@ import org.springframework.stereotype.Component;
 import ru.app.bot.service.TelegramSender;
 import ru.app.classification.service.RawItemClassificationService;
 import ru.app.config.TelegramProperties;
+import ru.app.events.dto.EventNotification;
+import ru.app.events.service.EventAssemblyService;
+import ru.app.events.service.EventNotificationService;
+import ru.app.events.service.VenueDictionarySyncService;
 import ru.app.persistence.SourceEntity;
 import ru.app.persistence.enums.RawItemStatus;
 import ru.app.persistence.enums.SourceTransport;
 import ru.app.persistence.repository.SourceRepository;
-import ru.app.sources.telegram.services.impl.TelegramPostIngestService;
 import ru.app.sources.telegram.dto.IngestedPost;
-import ru.app.sources.telegram.dto.TelegramPost;
+import ru.app.sources.telegram.services.impl.TelegramPostIngestService;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Comparator;
 import java.util.List;
 
 /**
- * Manual-verification step: on startup, goes through every enabled
- * Telegram source in the {@code source} table, persists its posts via
- * {@link TelegramPostIngestService} (which also dedups by
- * {@code (source, externalId)} + content hash — see that class), and
- * pushes to the configured chat one message per new-or-changed post that
- * the rules classified as an event and whose event date resolved to today
- * or later.
- * <p>
- * Everything else is dropped on purpose and only counted in the log:
- * posts that are not events or sit in the grey zone, events with no
- * resolved date, and events already in the past. This is the agreed v1
- * decision (architecture doc, "Отбор событий, склейка и места"): the
- * digest is filled by the number of sources rather than by squeezing
- * every post.
- * <p>
- * Before fetching, stored posts are re-classified, so an edit of
- * {@code event-scoring.yaml} or of a source's kind applies to them too.
+ * Manual-verification step, run on startup:
+ * <ol>
+ *   <li>the venue tables are brought in line with {@code venues.yaml};</li>
+ *   <li>stored posts are re-classified, so an edit of
+ *       {@code event-scoring.yaml} or of a source's kind applies to them;</li>
+ *   <li>every enabled Telegram source is fetched and its posts saved
+ *       ({@link TelegramPostIngestService});</li>
+ *   <li>posts classified as events and carrying a date become canonical
+ *       events, duplicates joining the event they repeat
+ *       ({@link EventAssemblyService});</li>
+ *   <li>every event not announced yet whose last day is today or later is
+ *       sent to the configured chat, once.</li>
+ * </ol>
+ * What is sent is an event, not a post: a reminder or a repost of an
+ * event already announced adds a mention to it and sends nothing.
  * <p>
  * A source that fails (channel renamed, network error) is logged and
- * skipped; the rest still run.
+ * skipped; the rest still run. If sending fails, the events not sent stay
+ * pending and go out on the next run.
  * <p>
  * Still active only on the "local" profile, and still meant to be
  * replaced by a real scheduler.
@@ -59,6 +60,9 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
 
     private final TelegramPostIngestService ingestService;
     private final RawItemClassificationService classificationService;
+    private final VenueDictionarySyncService venueDictionarySyncService;
+    private final EventAssemblyService eventAssemblyService;
+    private final EventNotificationService eventNotificationService;
     private final SourceRepository sourceRepository;
     private final TelegramSender telegramSender;
     private final TelegramProperties telegramProperties;
@@ -71,54 +75,43 @@ public class ChannelDigestVerificationRunner implements CommandLineRunner {
             return;
         }
 
+        venueDictionarySyncService.sync();
         classificationService.reclassifyRuleBased();
-
-        LocalDate today = LocalDate.now(ZONE);
 
         for (SourceEntity source : sources) {
             try {
-                verifySource(source, today);
+                ingest(source);
             } catch (RuntimeException e) {
                 log.error("Source {} failed, moving on to the next one", source.getCode(), e);
             }
         }
+
+        eventAssemblyService.assemblePending();
+        announcePendingEvents();
     }
 
-    private void verifySource(SourceEntity source, LocalDate today) throws InterruptedException {
-        List<IngestedPost> newOrChanged = ingestService.fetchParseAndPersistNewOrChanged(source.getId())
-                .stream()
-                .sorted(Comparator.comparing((IngestedPost ingested) -> ingested.post().publishedAt()).reversed())
-                .toList();
+    private void ingest(SourceEntity source) {
+        List<IngestedPost> newOrChanged = ingestService.fetchParseAndPersistNewOrChanged(source.getId());
 
-        int sent = 0;
-        int notEvents = 0;
-        int greyZone = 0;
-        int undatedEvents = 0;
-        int pastEvents = 0;
+        log.info("Source {}: {} new/changed — {} events, {} grey zone, {} not events",
+                source.getCode(), newOrChanged.size(),
+                count(newOrChanged, RawItemStatus.EVENT),
+                count(newOrChanged, RawItemStatus.UNKNOWN),
+                count(newOrChanged, RawItemStatus.NOT_EVENT));
+    }
 
-        for (IngestedPost ingested : newOrChanged) {
-            TelegramPost post = ingested.post();
-            if (ingested.status() == RawItemStatus.NOT_EVENT) {
-                notEvents++;
-            } else if (ingested.status() == RawItemStatus.UNKNOWN) {
-                greyZone++;
-            } else if (post.eventDate().isEmpty()) {
-                undatedEvents++;
-            } else if (post.eventDate().get().isBefore(today)) {
-                pastEvents++;
-            } else {
-                telegramSender.send(toMessage(post), telegramProperties.getChatId());
-                sent++;
-                Thread.sleep(DELAY_BETWEEN_MESSAGES_MS);
-            }
+    private long count(List<IngestedPost> posts, RawItemStatus status) {
+        return posts.stream().filter(post -> post.status() == status).count();
+    }
+
+    private void announcePendingEvents() throws InterruptedException {
+        List<EventNotification> notifications = eventNotificationService.pending(LocalDate.now(ZONE));
+
+        for (EventNotification notification : notifications) {
+            telegramSender.send(notification.message(), telegramProperties.getChatId());
+            eventNotificationService.markNotified(notification.eventId());
+            Thread.sleep(DELAY_BETWEEN_MESSAGES_MS);
         }
-
-        log.info("Source {}: {} new/changed — {} pushed, {} not events, {} grey zone, {} events without a date, {} past events",
-                source.getCode(), newOrChanged.size(), sent, notEvents, greyZone, undatedEvents, pastEvents);
-    }
-
-    private String toMessage(TelegramPost post) {
-        String date = post.eventDate().map(LocalDate::toString).orElseThrow();
-        return "🗓 " + date + "\n\n" + post.text() + "\n\n" + post.url();
+        log.info("Announced {} events", notifications.size());
     }
 }

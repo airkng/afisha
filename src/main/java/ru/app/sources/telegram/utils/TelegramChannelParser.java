@@ -7,11 +7,11 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
 import ru.app.config.TelegramProperties;
+import ru.app.sources.telegram.dto.EventDateRange;
 import ru.app.sources.telegram.dto.TelegramPost;
 import ru.app.sources.telegram.services.EventDateExtractor;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,10 +67,10 @@ public class TelegramChannelParser {
                 ? OffsetDateTime.parse(timeEl.attr(DATETIME_ATTR_NAME)).toInstant()
                 : Instant.EPOCH;
 
-        Optional<LocalDate> eventDate = Optional.empty();
+        Optional<EventDateRange> eventDates = Optional.empty();
         for (EventDateExtractor eventDateExtractor : eventDateExtractors) {
-            eventDate = eventDateExtractor.extract(text, publishedAt);
-            if (eventDate.isPresent()) {
+            eventDates = eventDateExtractor.extractRange(text, publishedAt);
+            if (eventDates.isPresent()) {
                 break;
             }
         }
@@ -80,7 +80,8 @@ public class TelegramChannelParser {
                 channel,
                 text,
                 publishedAt,
-                eventDate,
+                eventDates.map(EventDateRange::from),
+                eventDates.map(EventDateRange::to),
                 telegramProperties.getUrl() + postId
         );
     }

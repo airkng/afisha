@@ -1,0 +1,129 @@
+# Справочник площадок. При каждом старте приложение приводит таблицы venue
+# и venue_alias в соответствие с этим файлом, поэтому площадки правятся здесь.
+#
+#   code        — постоянный ключ площадки; при переименовании не меняется.
+#   aliases     — как площадку называют в постах. Каждое слово — начало слова:
+#                 «национальн библиотек» находит и «в Национальной библиотеке»,
+#                 и «Национальная библиотека». Регистр, «ё», кавычки и знаки
+#                 между словами не важны.
+#   default-for — каналы (code из таблицы source), у которых события проходят
+#                 здесь, если в посте не названа другая площадка. Указывать
+#                 только для каналов одной площадки.
+
+venues:
+  - code: nb-rt
+    name: Национальная библиотека РТ
+    aliases:
+      - национальн библиотек
+      - нб рт
+    default-for:
+      - millikitaphane
+      - lok_club
+
+  - code: smena
+    name: ЦСК «Смена»
+    aliases:
+      - современной культуры смена
+      - цск смена
+
+  - code: bar-fomin
+    name: Бар «Фомин»
+    address: ул. Профсоюзная, 12
+    aliases:
+      - бар фомин
+      - фомин бар
+
+  - code: bar-top-hop
+    name: Бар Top hop
+    address: ул. Меридианная, 2
+    aliases:
+      - top hop
+
+  - code: bar-sol
+    name: Бар «Соль»
+    aliases:
+      - бар соль
+    default-for:
+      - solkzn
+
+  - code: kaban-embankment
+    name: Набережная озера Кабан
+    aliases:
+      - набережн озера кабан
+
+  - code: park-krylya-sovetov
+    name: Парк «Крылья Советов»
+    aliases:
+      - крылья советов
+
+  - code: surf-unofficial
+    name: Surf Coffee × Unofficial
+    address: ул. Сибгата Хакима, 62
+    aliases:
+      - surf coffee unofficial
+
+  - code: surf-sunset
+    name: Surf Coffee × Sunset
+    address: ул. Подлужная, 1
+    aliases:
+      - surf coffee sunset
+
+  - code: surf-kremlin
+    name: Surf Coffee × Kremlin
+    address: ул. Кремлевская, 21
+    aliases:
+      - surf coffee kremlin
+
+  - code: surf-kasatka
+    name: Surf Coffee × Kasatka
+    address: ул. Касаткина, 23
+    aliases:
+      - surf coffee kasatka
+
+  - code: surf-iva
+    name: Surf Coffee × Iva
+    address: ул. Подлужная, 56
+    aliases:
+      - surf coffee iva
+
+  - code: surf-jet
+    name: Surf Coffee × Jet
+    address: ул. Карла Маркса, 51
+    aliases:
+      - surf coffee jet
+
+  - code: surf-arch
+    name: Surf Coffee × Arch
+    address: ул. Островского, 114
+    aliases:
+      - surf coffee arch
+
+  - code: surf-muses
+    name: Surf Coffee × Muses
+    address: ул. Петербургская, 50к28
+    aliases:
+      - surf coffee muses
+
+  - code: surf-inside
+    name: Surf Coffee × Inside
+    address: ул. Мусина, 1
+    aliases:
+      - surf coffee inside
+
+  - code: surf-save-in
+    name: Surf Coffee × Save In
+    address: ул. Алексея Козина, 2
+    aliases:
+      - surf coffee save in
+
+  - code: surf-kazan-mall
+    name: Surf Coffee × Kazan Mall
+    address: ул. Павлюхина, 91
+    aliases:
+      - surf coffee kazan mall
+
+  - code: surf-deka
+    name: Surf Coffee × Deka
+    address: ул. Декабристов, 85
+    aliases:
+      - surf coffee deka

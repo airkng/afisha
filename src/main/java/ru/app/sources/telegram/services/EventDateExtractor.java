@@ -1,5 +1,7 @@
 package ru.app.sources.telegram.services;
 
+import ru.app.sources.telegram.dto.EventDateRange;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -11,4 +13,13 @@ public interface EventDateExtractor {
     int DECEMBER = 12;
 
     Optional<LocalDate> extract(String text, Instant postedAt);
+
+    /**
+     * The same as {@link #extract}, but keeps the last day when the text
+     * names a run of days ("25-26 сентября"). An extractor that only ever
+     * finds a single day does not need to override it.
+     */
+    default Optional<EventDateRange> extractRange(String text, Instant postedAt) {
+        return extract(text, postedAt).map(EventDateRange::singleDay);
+    }
 }
