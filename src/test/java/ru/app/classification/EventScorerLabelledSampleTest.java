@@ -1,6 +1,8 @@
 package ru.app.classification;
 
 import org.junit.jupiter.api.Test;
+import ru.app.classification.dto.EventScore;
+import ru.app.classification.service.EventScorer;
 import ru.app.persistence.enums.RawItemStatus;
 
 import java.io.IOException;
@@ -16,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Runs the production rules over 100 real posts labelled by hand
  * ({@code classification/labelled-posts.csv}: id, text, event_date, status)
  * and fails if quality drops below what the rules had when they were
- * written (precision 96%, recall 80%). Run it after every edit of
+ * last calibrated (precision 93%, recall 90%). Run it after every edit of
  * {@code event-scoring.yaml}; it prints each disagreement with the signals
  * that led to it.
  * <p>
@@ -25,15 +27,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * event, how many the rules call an event. A post left in the grey zone
  * counts against recall but not against precision.
  * <p>
- * Limits of this sample: the texts are the first 300 characters of each
- * post, while in production the rules see whole posts, and a few labels
- * are debatable (a weather warning marked as an event). Treat the
- * thresholds below as a tripwire, not as a measurement of real quality.
+ * Limits of this sample: the rules were tuned on these very posts, so on
+ * new posts they do somewhat worse, and a few labels are debatable (a
+ * weather warning marked as an event). Treat the thresholds below as a
+ * tripwire, not as a measurement of real quality.
  */
 class EventScorerLabelledSampleTest {
 
     private static final double MIN_PRECISION = 0.90;
-    private static final double MIN_RECALL = 0.75;
+    private static final double MIN_RECALL = 0.85;
 
     private final EventScorer scorer = new EventScorer(ScoringTestSupport.productionRules());
 

@@ -6,13 +6,13 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import ru.app.bot.service.TelegramSender;
-import ru.app.classification.RawItemClassificationService;
+import ru.app.classification.service.RawItemClassificationService;
 import ru.app.config.TelegramProperties;
 import ru.app.persistence.SourceEntity;
 import ru.app.persistence.enums.RawItemStatus;
 import ru.app.persistence.enums.SourceTransport;
 import ru.app.persistence.repository.SourceRepository;
-import ru.app.sources.telegram.TelegramPostIngestService;
+import ru.app.sources.telegram.services.impl.TelegramPostIngestService;
 import ru.app.sources.telegram.dto.IngestedPost;
 import ru.app.sources.telegram.dto.TelegramPost;
 

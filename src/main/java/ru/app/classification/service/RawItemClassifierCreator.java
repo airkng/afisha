@@ -1,5 +1,8 @@
-package ru.app.classification;
+package ru.app.classification.service;
 
+import lombok.RequiredArgsConstructor;
+import ru.app.classification.dto.Classification;
+import ru.app.classification.dto.EventScore;
 import ru.app.persistence.enums.RawItemStatus;
 import ru.app.persistence.enums.SourceKind;
 
@@ -14,16 +17,13 @@ import java.util.List;
  *   <li>MIXED_FEED — the text is scored by {@link EventScorer}.</li>
  * </ul>
  */
-public class RawItemClassifier {
+@RequiredArgsConstructor
+public class RawItemClassifierCreator {
 
     public static final String AFISHA_SOURCE_SIGNAL = "afisha-source";
     public static final String EDITORIAL_SOURCE_SIGNAL = "editorial-source";
 
     private final EventScorer eventScorer;
-
-    public RawItemClassifier(EventScorer eventScorer) {
-        this.eventScorer = eventScorer;
-    }
 
     public Classification classify(SourceKind sourceKind, String text, boolean hasEventDate) {
         return switch (sourceKind) {

@@ -1,4 +1,4 @@
-package ru.app.classification;
+package ru.app.classification.dto;
 
 import ru.app.persistence.enums.RawItemStatus;
 

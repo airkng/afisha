@@ -1,6 +1,10 @@
 package ru.app.classification;
 
 import org.junit.jupiter.api.Test;
+import ru.app.classification.dto.EventScore;
+import ru.app.classification.dto.EventScoringRules;
+import ru.app.classification.service.EventScorer;
+import ru.app.classification.util.EventScoringRulesLoader;
 import ru.app.persistence.enums.RawItemStatus;
 
 import java.io.ByteArrayInputStream;

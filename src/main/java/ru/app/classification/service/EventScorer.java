@@ -1,5 +1,9 @@
-package ru.app.classification;
+package ru.app.classification.service;
 
+import ru.app.classification.dto.EventSignalGroup;
+import ru.app.classification.util.TextNormalizer;
+import ru.app.classification.dto.EventScore;
+import ru.app.classification.dto.EventScoringRules;
 import ru.app.persistence.enums.RawItemStatus;
 
 import java.util.ArrayList;

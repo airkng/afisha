@@ -1,4 +1,6 @@
-package ru.app.classification;
+package ru.app.classification.dto;
+
+import ru.app.classification.util.TextNormalizer;
 
 import java.util.ArrayList;
 import java.util.List;

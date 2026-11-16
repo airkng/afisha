@@ -1,6 +1,9 @@
 package ru.app.classification;
 
 import org.junit.jupiter.api.Test;
+import ru.app.classification.dto.Classification;
+import ru.app.classification.service.EventScorer;
+import ru.app.classification.service.RawItemClassifierCreator;
 import ru.app.persistence.enums.RawItemStatus;
 import ru.app.persistence.enums.SourceKind;
 
@@ -10,8 +13,8 @@ class RawItemClassifierTest {
 
     private static final String ANNOUNCEMENT = "Концерт 15.11 в 19:00, билеты на входе";
 
-    private final RawItemClassifier classifier =
-            new RawItemClassifier(new EventScorer(ScoringTestSupport.productionRules()));
+    private final RawItemClassifierCreator classifier =
+            new RawItemClassifierCreator(new EventScorer(ScoringTestSupport.productionRules()));
 
     @Test
     void afishaItemIsAnEventWithoutScoring() {
@@ -19,7 +22,7 @@ class RawItemClassifierTest {
 
         assertThat(result.status()).isEqualTo(RawItemStatus.EVENT);
         assertThat(result.score()).isNull();
-        assertThat(result.signals()).containsExactly(RawItemClassifier.AFISHA_SOURCE_SIGNAL);
+        assertThat(result.signals()).containsExactly(RawItemClassifierCreator.AFISHA_SOURCE_SIGNAL);
     }
 
     @Test
@@ -28,7 +31,7 @@ class RawItemClassifierTest {
 
         assertThat(result.status()).isEqualTo(RawItemStatus.NOT_EVENT);
         assertThat(result.score()).isNull();
-        assertThat(result.signals()).containsExactly(RawItemClassifier.EDITORIAL_SOURCE_SIGNAL);
+        assertThat(result.signals()).containsExactly(RawItemClassifierCreator.EDITORIAL_SOURCE_SIGNAL);
     }
 
     @Test

@@ -1,8 +1,10 @@
-package ru.app.classification;
+package ru.app.classification.util;
 
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
+import ru.app.classification.dto.EventSignalGroup;
+import ru.app.classification.dto.EventScoringRules;
 
 import java.io.InputStream;
 import java.util.ArrayList;

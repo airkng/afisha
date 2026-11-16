@@ -1,11 +1,12 @@
-package ru.app.classification;
+package ru.app.classification.dto;
 
+import ru.app.classification.service.RawItemClassifierCreator;
 import ru.app.persistence.enums.RawItemStatus;
 
 import java.util.List;
 
 /**
- * What {@link RawItemClassifier} decided about one raw item.
+ * What {@link RawItemClassifierCreator} decided about one raw item.
  * {@code score} is empty when the source kind alone settled the status
  * and no scoring took place.
  */

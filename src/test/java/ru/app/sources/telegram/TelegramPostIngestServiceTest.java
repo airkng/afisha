@@ -2,9 +2,9 @@ package ru.app.sources.telegram;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import ru.app.classification.EventScorer;
-import ru.app.classification.RawItemClassificationService;
-import ru.app.classification.RawItemClassifier;
+import ru.app.classification.service.EventScorer;
+import ru.app.classification.service.RawItemClassificationService;
+import ru.app.classification.service.RawItemClassifierCreator;
 import ru.app.classification.ScoringTestSupport;
 import ru.app.persistence.RawItemEntity;
 import ru.app.persistence.SourceEntity;
@@ -16,6 +16,7 @@ import ru.app.persistence.repository.RawItemRepository;
 import ru.app.persistence.repository.SourceRepository;
 import ru.app.sources.telegram.dto.IngestedPost;
 import ru.app.sources.telegram.dto.TelegramPost;
+import ru.app.sources.telegram.services.impl.TelegramPostIngestService;
 import ru.app.sources.telegram.utils.PostContentHasher;
 import ru.app.sources.telegram.utils.TelegramChannelFetcher;
 import ru.app.sources.telegram.utils.TelegramChannelParser;
@@ -47,7 +48,7 @@ class TelegramPostIngestServiceTest {
 
     // The real classification with the production rules: what gets stored is what the application would store.
     private final RawItemClassificationService classificationService = new RawItemClassificationService(
-            new RawItemClassifier(new EventScorer(ScoringTestSupport.productionRules())), rawItemRepository);
+            new RawItemClassifierCreator(new EventScorer(ScoringTestSupport.productionRules())), rawItemRepository);
 
     private final TelegramPostIngestService service = new TelegramPostIngestService(
             fetcher, parser, sourceRepository, rawItemRepository, classificationService);

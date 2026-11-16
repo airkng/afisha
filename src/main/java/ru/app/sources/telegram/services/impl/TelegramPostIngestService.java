@@ -1,10 +1,10 @@
-package ru.app.sources.telegram;
+package ru.app.sources.telegram.services.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.app.classification.RawItemClassificationService;
+import ru.app.classification.service.RawItemClassificationService;
 import ru.app.persistence.RawItemEntity;
 import ru.app.persistence.SourceEntity;
 import ru.app.persistence.enums.SourceTransport;

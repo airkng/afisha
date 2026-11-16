@@ -3,9 +3,9 @@ package ru.app.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
-import ru.app.classification.EventScorer;
-import ru.app.classification.EventScoringRulesLoader;
-import ru.app.classification.RawItemClassifier;
+import ru.app.classification.service.EventScorer;
+import ru.app.classification.util.EventScoringRulesLoader;
+import ru.app.classification.service.RawItemClassifierCreator;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,7 +24,7 @@ public class ClassificationConfig {
     }
 
     @Bean
-    public RawItemClassifier rawItemClassifier(EventScorer eventScorer) {
-        return new RawItemClassifier(eventScorer);
+    public RawItemClassifierCreator rawItemClassifier(EventScorer eventScorer) {
+        return new RawItemClassifierCreator(eventScorer);
     }
 }

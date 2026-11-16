@@ -1,5 +1,8 @@
 package ru.app.classification;
 
+import ru.app.classification.dto.EventScoringRules;
+import ru.app.classification.util.EventScoringRulesLoader;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

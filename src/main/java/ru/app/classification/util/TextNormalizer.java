@@ -1,4 +1,4 @@
-package ru.app.classification;
+package ru.app.classification.util;
 
 import java.util.Locale;
 import java.util.regex.Pattern;

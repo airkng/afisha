@@ -1,9 +1,10 @@
-package ru.app.classification;
+package ru.app.classification.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.app.classification.dto.Classification;
 import ru.app.persistence.RawItemEntity;
 import ru.app.persistence.enums.ClassifiedBy;
 import ru.app.persistence.repository.RawItemRepository;
@@ -21,7 +22,7 @@ public class RawItemClassificationService {
 
     private static final String SIGNAL_SEPARATOR = ",";
 
-    private final RawItemClassifier classifier;
+    private final RawItemClassifierCreator classifier;
     private final RawItemRepository rawItemRepository;
 
     /**
