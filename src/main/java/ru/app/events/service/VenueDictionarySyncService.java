@@ -18,11 +18,7 @@ import ru.app.persistence.repository.VenueRepository;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Brings the venue tables in line with {@code venues.yaml}, so the file
