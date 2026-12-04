@@ -29,11 +29,15 @@ public class EventNotificationService {
     private final EventMentionRepository eventMentionRepository;
     private final EventMessageFormatter messageFormatter;
 
-    /** Messages for the events not announced yet whose last day is today or later, soonest first. */
+    /**
+     * Messages for the events not announced yet that take place between
+     * today and {@code lastDay}, soonest first. Events further ahead stay
+     * pending until they come within reach.
+     */
     @Transactional(readOnly = true)
-    public List<EventNotification> pending(LocalDate today) {
+    public List<EventNotification> pending(LocalDate today, LocalDate lastDay) {
         List<EventNotification> notifications = new ArrayList<>();
-        for (EventEntity event : eventRepository.findPendingNotification(today)) {
+        for (EventEntity event : eventRepository.findPendingNotification(today, lastDay)) {
             List<EventMentionEntity> mentions = new ArrayList<>(eventMentionRepository.findByEventIdWithRawItem(event.getId()));
             if (mentions.isEmpty()) {
                 continue;

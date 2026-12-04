@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import ru.app.sources.telegram.dto.EventDateRange;
+import ru.app.sources.telegram.dto.FoundDate;
 import ru.app.sources.telegram.services.EventDateExtractor;
 
 import java.time.DateTimeException;
@@ -76,9 +77,6 @@ public class MonthNameDateExtractor implements EventDateExtractor {
     private static final Pattern SINGLE_DAY = Pattern.compile(
             "(?<!\\d)(?<day>\\d{1,2})\\s+" + MONTH + OPTIONAL_YEAR, FLAGS);
 
-    private record Found(int position, EventDateRange dates) {
-    }
-
     @Override
     public Optional<LocalDate> extract(String text, Instant postedAt) {
         return extractRange(text, postedAt).map(EventDateRange::from);
@@ -86,10 +84,15 @@ public class MonthNameDateExtractor implements EventDateExtractor {
 
     @Override
     public Optional<EventDateRange> extractRange(String text, Instant postedAt) {
+        return findFirst(text, postedAt).map(FoundDate::dates);
+    }
+
+    @Override
+    public Optional<FoundDate> findFirst(String text, Instant postedAt) {
         LocalDate postedDate = postedAt.atOffset(ZoneOffset.UTC).toLocalDate();
 
-        Found earliest = null;
-        Found[] found = {
+        FoundDate earliest = null;
+        FoundDate[] found = {
                 firstMatch(DASH_RANGE, true, false, text, postedDate),
                 firstMatch(FROM_TO_RANGE, true, false, text, postedDate),
                 firstMatch(AND_RANGE, true, true, text, postedDate),
@@ -98,7 +101,7 @@ public class MonthNameDateExtractor implements EventDateExtractor {
         // Ranges are listed before the single day on purpose: on a tie the
         // range wins, and "25-26 сентября" starts earlier than the
         // "26 сентября" the single-day pattern would find inside it.
-        for (Found candidate : found) {
+        for (FoundDate candidate : found) {
             if (candidate != null && (earliest == null || candidate.position() < earliest.position())) {
                 earliest = candidate;
             }
@@ -111,10 +114,10 @@ public class MonthNameDateExtractor implements EventDateExtractor {
             }
             return Optional.empty();
         }
-        return Optional.of(earliest.dates());
+        return Optional.of(earliest);
     }
 
-    private Found firstMatch(Pattern pattern, boolean hasLastDay, boolean onlyConsecutiveDays,
+    private FoundDate firstMatch(Pattern pattern, boolean hasLastDay, boolean onlyConsecutiveDays,
                              String text, LocalDate postedDate) {
         Matcher matcher = pattern.matcher(text);
         while (matcher.find()) {
@@ -125,7 +128,7 @@ public class MonthNameDateExtractor implements EventDateExtractor {
             LocalDate to = hasLastDay
                     ? lastDay(from.get(), Integer.parseInt(matcher.group("lastDay")), onlyConsecutiveDays)
                     : null;
-            return new Found(matcher.start(), new EventDateRange(from.get(), to));
+            return new FoundDate(matcher.start(), new EventDateRange(from.get(), to));
         }
         return null;
     }

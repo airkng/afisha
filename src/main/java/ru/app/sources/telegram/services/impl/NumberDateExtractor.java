@@ -3,6 +3,8 @@ package ru.app.sources.telegram.services.impl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import ru.app.sources.telegram.dto.EventDateRange;
+import ru.app.sources.telegram.dto.FoundDate;
 import ru.app.sources.telegram.services.EventDateExtractor;
 
 import java.time.DateTimeException;
@@ -44,13 +46,18 @@ public class NumberDateExtractor implements EventDateExtractor {
 
     @Override
     public Optional<LocalDate> extract(String text, Instant postedAt) {
+        return findFirst(text, postedAt).map(found -> found.dates().from());
+    }
+
+    @Override
+    public Optional<FoundDate> findFirst(String text, Instant postedAt) {
         Matcher matcher = DATE_PATTERN.matcher(text);
         LocalDate postedDate = postedAt.atOffset(ZoneOffset.UTC).toLocalDate();
 
         while (matcher.find()) {
             Optional<LocalDate> parsed = toLocalDate(matcher, postedDate);
             if (parsed.isPresent()) {
-                return parsed;
+                return Optional.of(new FoundDate(matcher.start(), EventDateRange.singleDay(parsed.get())));
             }
         }
         if (log.isDebugEnabled()) {

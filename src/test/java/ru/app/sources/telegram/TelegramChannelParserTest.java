@@ -3,7 +3,7 @@ package ru.app.sources.telegram;
 import org.junit.jupiter.api.Test;
 import ru.app.config.TelegramProperties;
 import ru.app.sources.telegram.dto.TelegramPost;
-import ru.app.sources.telegram.services.EventDateExtractor;
+import ru.app.sources.telegram.services.impl.EventDateResolver;
 import ru.app.sources.telegram.services.impl.MonthNameDateExtractor;
 import ru.app.sources.telegram.services.impl.NumberDateExtractor;
 import ru.app.sources.telegram.services.impl.TextDateExtractor;
@@ -25,8 +25,9 @@ class TelegramChannelParserTest {
     private static TelegramChannelParser newParser() {
         TelegramProperties properties = new TelegramProperties();
         properties.setUrl("https://t.me/");
-        List<EventDateExtractor> extractors = List.of(new NumberDateExtractor(), new MonthNameDateExtractor(), new TextDateExtractor());
-        return new TelegramChannelParser(properties, extractors);
+        EventDateResolver resolver = new EventDateResolver(
+                List.of(new NumberDateExtractor(), new MonthNameDateExtractor(), new TextDateExtractor()));
+        return new TelegramChannelParser(properties, resolver);
     }
 
     @Test

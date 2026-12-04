@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import ru.app.config.TelegramProperties;
 import ru.app.sources.telegram.dto.EventDateRange;
 import ru.app.sources.telegram.dto.TelegramPost;
-import ru.app.sources.telegram.services.EventDateExtractor;
+import ru.app.sources.telegram.services.impl.EventDateResolver;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -34,7 +34,7 @@ public class TelegramChannelParser {
     private static final String DATETIME_ATTR_NAME = "datetime";
 
     private final TelegramProperties telegramProperties;
-    private final List<EventDateExtractor> eventDateExtractors;
+    private final EventDateResolver eventDateResolver;
 
     public List<TelegramPost> parse(String channel, String html) {
         Document doc = Jsoup.parse(html);
@@ -67,13 +67,7 @@ public class TelegramChannelParser {
                 ? OffsetDateTime.parse(timeEl.attr(DATETIME_ATTR_NAME)).toInstant()
                 : Instant.EPOCH;
 
-        Optional<EventDateRange> eventDates = Optional.empty();
-        for (EventDateExtractor eventDateExtractor : eventDateExtractors) {
-            eventDates = eventDateExtractor.extractRange(text, publishedAt);
-            if (eventDates.isPresent()) {
-                break;
-            }
-        }
+        Optional<EventDateRange> eventDates = eventDateResolver.resolve(text, publishedAt);
 
         return new TelegramPost(
                 postId,

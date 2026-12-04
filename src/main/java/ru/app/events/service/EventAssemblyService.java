@@ -59,7 +59,7 @@ public class EventAssemblyService {
         for (RawItemEntity item : items) {
             VenueEntity sourceVenue = item.getSource().getDefaultVenue();
             EventDraft draft = draftFactory.create(
-                    item.getText(), item.getEventDate(), item.getEventDateTo(),
+                    item.getTitle(), item.getText(), item.getEventDate(), item.getEventDateTo(),
                     sourceVenue != null ? sourceVenue.getId() : null, venueMatcher);
 
             Optional<EventEntity> sameEvent = findSameEvent(draft);

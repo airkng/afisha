@@ -54,6 +54,12 @@ public class TextDateExtractor implements EventDateExtractor {
         WEEKDAY_PATTERNS.put(Pattern.compile("воскресень[ея]", Pattern.CASE_INSENSITIVE), DayOfWeek.SUNDAY);
     }
 
+    /** A relative phrase is a guess: it is used only when the post names no date outright. */
+    @Override
+    public boolean readsExplicitDates() {
+        return false;
+    }
+
     @Override
     public Optional<LocalDate> extract(String text, Instant postedAt) {
         String normalized = text.toLowerCase(Locale.ROOT);

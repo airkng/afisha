@@ -16,9 +16,9 @@ public interface EventRepository extends JpaRepository<EventEntity, Long> {
             + "order by e.id")
     List<EventEntity> findOverlapping(@Param("firstDay") LocalDate firstDay, @Param("lastDay") LocalDate lastDay);
 
-    /** Events not announced yet whose last day is today or later, soonest first. */
+    /** Events not announced yet that take place on at least one day from today to lastDay, soonest first. */
     @Query("select e from EventEntity e left join fetch e.venue "
-            + "where e.notifiedAt is null and coalesce(e.dateTo, e.dateFrom) >= :today "
+            + "where e.notifiedAt is null and coalesce(e.dateTo, e.dateFrom) >= :today and e.dateFrom <= :lastDay "
             + "order by e.dateFrom, e.startTime, e.id")
-    List<EventEntity> findPendingNotification(@Param("today") LocalDate today);
+    List<EventEntity> findPendingNotification(@Param("today") LocalDate today, @Param("lastDay") LocalDate lastDay);
 }

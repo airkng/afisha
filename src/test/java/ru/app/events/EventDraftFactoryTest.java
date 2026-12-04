@@ -38,6 +38,16 @@ class EventDraftFactoryTest {
     }
 
     @Test
+    void ownTitleOfTheItemIsKeptInsteadOfOneTakenFromTheText() {
+        EventDraft draft = factory.create("Ревизор", "Ревизор. Н.В.Гоголь, комедия в двух действиях. Основная сцена, 12+",
+                DEC_5, null, LIBRARY, venues);
+
+        assertThat(draft.title()).isEqualTo("Ревизор");
+        assertThat(draft.startTime()).isNull();
+        assertThat(draft.venueId()).isEqualTo(LIBRARY);
+    }
+
+    @Test
     void sourceVenueWinsOverAnotherVenueNamedEarlierWhenTheTextNamesBoth() {
         String text = "Зимний книжный фестиваль уже рядом! Центр современной культуры «Смена» отпразднует 13-летие. "
                 + "Фестиваль организован «Сменой» и Национальной библиотекой РТ";
